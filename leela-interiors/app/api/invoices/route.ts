@@ -65,6 +65,7 @@ export async function POST(request: NextRequest) {
         status: 'pending',
         client_id: costing.client_id,
         client_gstin: costing.client_gstin,
+        place_of_supply_code: costing.place_of_supply_code,
         line_items: costing.line_items,
         kitchen_total: costing.kitchen_total,
         accessories_total: costing.accessories_total,

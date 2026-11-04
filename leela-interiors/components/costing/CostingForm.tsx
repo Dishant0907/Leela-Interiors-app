@@ -10,7 +10,7 @@ import { ItemSection } from './ItemSection'
 import { TotalsStrip } from './TotalsStrip'
 import { type FormItem, type MasterItemSuggestion } from './ItemRow'
 import { calculateTotals } from '@/lib/costing'
-import { GST_RATE, SECTIONS, DEFAULT_UNIT } from '@/lib/constants'
+import { GST_RATE, SECTIONS, DEFAULT_UNIT, GST_STATE_CODES } from '@/lib/constants'
 import type { Section, CostingFormState, LineItem, TransactionType } from '@/types/costing'
 import { useAutocorrect } from '@/lib/useAutocorrect'
 
@@ -37,6 +37,7 @@ type FormState = {
   clientAddress: string
   clientReference: string
   clientGstin: string
+  placeOfSupplyCode: string
   shutterTop: string
   shutterBase: string
   cabinetColor: string
@@ -50,6 +51,7 @@ type FormState = {
 type StringField =
   | 'costingDate'
   | 'clientName' | 'clientPhone' | 'clientAddress' | 'clientReference' | 'clientGstin'
+  | 'placeOfSupplyCode'
   | 'shutterTop' | 'shutterBase' | 'cabinetColor'
   | 'freight' | 'gstRate' | 'notes'
 
@@ -127,6 +129,7 @@ const INITIAL: FormState = {
   clientAddress: '',
   clientReference: '',
   clientGstin: '',
+  placeOfSupplyCode: '',
   shutterTop: '',
   shutterBase: '',
   cabinetColor: '',
@@ -157,6 +160,7 @@ function fromApiState(state: CostingFormState): FormState {
     clientAddress: state.clientAddress,
     clientReference: state.clientReference,
     clientGstin: state.clientGstin ?? '',
+    placeOfSupplyCode: state.placeOfSupplyCode ?? '',
     shutterTop: state.shutterTop,
     shutterBase: state.shutterBase,
     cabinetColor: state.cabinetColor,
@@ -194,6 +198,7 @@ function toApiState(state: FormState): CostingFormState {
     clientAddress: state.clientAddress,
     clientReference: state.clientReference,
     clientGstin: state.clientGstin || undefined,
+    placeOfSupplyCode: state.placeOfSupplyCode || undefined,
     shutterTop: state.shutterTop,
     shutterBase: state.shutterBase,
     cabinetColor: state.cabinetColor,
@@ -430,6 +435,19 @@ export function CostingForm({ onUpdate, initialState, costingId }: CostingFormPr
               className="font-mono tracking-wider"
               onChange={e => dispatch({ type: 'SET_FIELD', field: 'clientGstin', value: e.target.value.toUpperCase() })}
             />
+          </Field>
+          <Field label="Place of Supply (delivery state)" htmlFor="placeOfSupplyCode">
+            <select
+              id="placeOfSupplyCode"
+              value={state.placeOfSupplyCode}
+              onChange={e => dispatch({ type: 'SET_FIELD', field: 'placeOfSupplyCode', value: e.target.value })}
+              className="h-8 max-sm:h-10 w-full min-w-0 rounded-lg border border-input bg-transparent px-2.5 py-1 text-base transition-colors outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm dark:bg-input/30"
+            >
+              <option value="">Default (business state)</option>
+              {Object.entries(GST_STATE_CODES).sort(([a], [b]) => Number(a) - Number(b)).map(([code, name]) => (
+                <option key={code} value={code}>{code} — {name}</option>
+              ))}
+            </select>
           </Field>
         </div>
       </section>

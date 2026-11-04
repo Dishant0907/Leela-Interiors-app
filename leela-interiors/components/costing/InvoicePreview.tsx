@@ -1,25 +1,11 @@
 import React from 'react'
 import { formatINR, formatDate, amountInWords } from '@/lib/format'
-import { SECTIONS, SECTION_LABELS, UNIT_LABELS, type Unit } from '@/lib/constants'
+import { SECTIONS, SECTION_LABELS, UNIT_LABELS, GST_STATE_CODES, type Unit } from '@/lib/constants'
 import type { CostingFormState, Totals, BusinessProfile } from '@/types/costing'
 
-const GST_STATE_CODES: Record<string, string> = {
-  '01': 'Jammu & Kashmir', '02': 'Himachal Pradesh', '03': 'Punjab',
-  '04': 'Chandigarh', '05': 'Uttarakhand', '06': 'Haryana',
-  '07': 'Delhi', '08': 'Rajasthan', '09': 'Uttar Pradesh',
-  '10': 'Bihar', '11': 'Sikkim', '12': 'Arunachal Pradesh',
-  '13': 'Nagaland', '14': 'Manipur', '15': 'Mizoram',
-  '16': 'Tripura', '17': 'Meghalaya', '18': 'Assam',
-  '19': 'West Bengal', '20': 'Jharkhand', '21': 'Odisha',
-  '22': 'Chhattisgarh', '23': 'Madhya Pradesh', '24': 'Gujarat',
-  '27': 'Maharashtra', '29': 'Karnataka', '30': 'Goa',
-  '32': 'Kerala', '33': 'Tamil Nadu', '34': 'Puducherry',
-  '36': 'Telangana', '37': 'Andhra Pradesh',
-}
-
-const LABEL = 'text-[10.5px] uppercase tracking-[0.1em] text-gray-600'
-const CELL = 'px-3 py-2'
-const META_ROW = 'flex justify-between gap-3 py-0.5'
+const LABEL = 'text-[10.5px] print:text-[9.5px] uppercase tracking-[0.1em] text-gray-600'
+const CELL = 'px-3 py-2 print:px-2.5 print:py-0.5'
+const META_ROW = 'flex justify-between gap-3 py-0.5 print:py-0'
 
 interface InvoicePreviewProps {
   formState: CostingFormState
@@ -33,10 +19,13 @@ export function InvoicePreview({ formState, totals, invoiceNumber, date, busines
   const displayDate = date ?? formatDate(new Date())
   const transactionType = formState.transactionType ?? 'intra'
 
+  // Delivery state chosen on the costing wins; otherwise fall back to the client's GSTIN
+  // prefix (inter-state) or the business's own state.
   const placeOfSupplyCode =
-    transactionType === 'inter' && formState.clientGstin
+    formState.placeOfSupplyCode ||
+    (transactionType === 'inter' && formState.clientGstin
       ? formState.clientGstin.slice(0, 2)
-      : (businessProfile?.state_code ?? null)
+      : (businessProfile?.state_code ?? null))
   const placeOfSupply = placeOfSupplyCode
     ? (GST_STATE_CODES[placeOfSupplyCode] ?? placeOfSupplyCode)
     : null
@@ -76,19 +65,19 @@ export function InvoicePreview({ formState, totals, invoiceNumber, date, busines
   const freightSerial = formState.freight > 0 ? itemCount + 1 : null
 
   return (
-    <div className="bg-white text-gray-900 font-sans text-[12.5px] leading-snug border border-gray-400">
+    <div className="invoice-doc bg-white text-gray-900 font-sans text-[12.5px] print:text-[11.5px] leading-snug border border-gray-400">
       {/* ── Top bar: GSTIN + copy type ── */}
-      <div className="flex items-center justify-between border-b border-gray-400 px-3 py-1.5">
+      <div className="flex items-center justify-between border-b border-gray-400 px-3 py-1.5 print:py-0.5">
         <div className="font-semibold">GSTIN: {businessProfile?.gstin ?? '—'}</div>
-        <div className="text-[11.5px] font-semibold uppercase tracking-widest text-gray-800">
+        <div className="text-[11.5px] print:text-[10.5px] font-semibold uppercase tracking-widest text-gray-800">
           Original Copy
         </div>
       </div>
 
       {/* ── Centered title + business identity ── */}
-      <div className="border-b border-gray-400 px-3 py-3 text-center">
-        <div className="text-[12.5px] font-bold uppercase tracking-[0.3em]">Tax Invoice</div>
-        <div className="mt-1 text-xl font-black uppercase tracking-wide">{businessName}</div>
+      <div className="border-b border-gray-400 px-3 py-3 print:py-1 text-center">
+        <div className="text-[12.5px] print:text-[11.5px] font-bold uppercase tracking-[0.3em]">Tax Invoice</div>
+        <div className="mt-1 text-xl print:text-lg font-black uppercase tracking-wide">{businessName}</div>
         {businessProfile?.address && (
           <div className="mt-0.5 text-gray-900">{businessProfile.address}</div>
         )}
@@ -117,10 +106,10 @@ export function InvoicePreview({ formState, totals, invoiceNumber, date, busines
               <span className="font-semibold">{placeOfSupply}</span>
             </div>
           )}
-          {businessProfile?.state_code && (
+          {placeOfSupplyCode && (
             <div className={META_ROW}>
               <span className="text-gray-800">State Code</span>
-              <span className="font-semibold">{businessProfile.state_code}</span>
+              <span className="font-semibold">{placeOfSupplyCode}</span>
             </div>
           )}
           {businessProfile?.pan && (
@@ -135,8 +124,8 @@ export function InvoicePreview({ formState, totals, invoiceNumber, date, busines
       {/* ── Billed / Shipped To ── */}
       <div className="grid grid-cols-2 border-b border-gray-400">
         <div className={`${CELL} border-r border-gray-400`}>
-          <div className={`${LABEL} mb-1`}>Billed To</div>
-          <div className="font-semibold text-[15px]">
+          <div className={`${LABEL} mb-1 print:mb-0`}>Billed To</div>
+          <div className="font-semibold text-[15px] print:text-[13.5px]">
             {formState.clientName || (
               <span className="italic font-normal text-gray-600">Client name</span>
             )}
@@ -155,8 +144,8 @@ export function InvoicePreview({ formState, totals, invoiceNumber, date, busines
           )}
         </div>
         <div className={CELL}>
-          <div className={`${LABEL} mb-1`}>Shipped To</div>
-          <div className="font-semibold text-[15px]">
+          <div className={`${LABEL} mb-1 print:mb-0`}>Shipped To</div>
+          <div className="font-semibold text-[15px] print:text-[13.5px]">
             {formState.clientName || (
               <span className="italic font-normal text-gray-600">Client name</span>
             )}
@@ -172,29 +161,29 @@ export function InvoicePreview({ formState, totals, invoiceNumber, date, busines
 
       {/* ── Line items table ── */}
       <table className="w-full border-collapse">
-        <thead>
+        <thead className="print:[&_th]:py-0.5">
           <tr className="border-b border-gray-400">
-            <th className="w-8 border-r border-gray-300 px-2 py-1.5 text-center text-[10.5px] font-semibold uppercase tracking-wide text-gray-800">
+            <th className="w-8 border-r border-gray-300 px-2 py-1.5 text-center text-[10.5px] print:text-[9.5px] font-semibold uppercase tracking-wide text-gray-800">
               S.N
             </th>
-            <th className="border-r border-gray-300 px-3 py-1.5 text-left text-[10.5px] font-semibold uppercase tracking-wide text-gray-800">
+            <th className="border-r border-gray-300 px-3 py-1.5 text-left text-[10.5px] print:text-[9.5px] font-semibold uppercase tracking-wide text-gray-800">
               Description of Goods
             </th>
-            <th className="w-20 border-r border-gray-300 px-2 py-1.5 text-center text-[10.5px] font-semibold uppercase tracking-wide text-gray-800">
+            <th className="w-20 border-r border-gray-300 px-2 py-1.5 text-center text-[10.5px] print:text-[9.5px] font-semibold uppercase tracking-wide text-gray-800">
               HSN/SAC
             </th>
-            <th className="w-12 border-r border-gray-300 px-2 py-1.5 text-center text-[10.5px] font-semibold uppercase tracking-wide text-gray-800">
+            <th className="w-12 border-r border-gray-300 px-2 py-1.5 text-center text-[10.5px] print:text-[9.5px] font-semibold uppercase tracking-wide text-gray-800">
               Qty
             </th>
-            <th className="w-20 border-r border-gray-300 px-2 py-1.5 text-right text-[10.5px] font-semibold uppercase tracking-wide text-gray-800">
+            <th className="w-20 border-r border-gray-300 px-2 py-1.5 text-right text-[10.5px] print:text-[9.5px] font-semibold uppercase tracking-wide text-gray-800">
               Rate
             </th>
-            <th className="w-24 px-3 py-1.5 text-right text-[10.5px] font-semibold uppercase tracking-wide text-gray-800">
+            <th className="w-24 px-3 py-1.5 text-right text-[10.5px] print:text-[9.5px] font-semibold uppercase tracking-wide text-gray-800">
               Amount
             </th>
           </tr>
         </thead>
-        <tbody>
+        <tbody className="print:[&_td]:py-0.5 print:[&_tr]:break-inside-avoid">
           {!hasItems ? (
             <tr>
               <td colSpan={6} className="border-b border-gray-300 py-6 text-center italic text-gray-600">
@@ -212,7 +201,7 @@ export function InvoicePreview({ formState, totals, invoiceNumber, date, busines
                       <tr>
                         <td
                           colSpan={6}
-                          className="border-y border-gray-300 px-3 py-1 text-[11.5px] font-bold uppercase tracking-wide"
+                          className="border-y border-gray-300 px-3 py-1 text-[11.5px] print:text-[10.5px] font-bold uppercase tracking-wide"
                         >
                           {SECTION_LABELS[key]}
                         </td>
@@ -226,7 +215,7 @@ export function InvoicePreview({ formState, totals, invoiceNumber, date, busines
                         <td className="border-r border-gray-200 px-3 py-1 text-gray-900">
                           {row.description || '—'}
                         </td>
-                        <td className="border-r border-gray-200 px-2 py-1 text-center font-mono text-[11.5px] text-gray-800">
+                        <td className="border-r border-gray-200 px-2 py-1 text-center font-mono text-[11.5px] print:text-[10.5px] text-gray-800">
                           {row.hsn_sac || '—'}
                         </td>
                         <td className="border-r border-gray-200 px-2 py-1 text-center text-gray-900">
@@ -249,7 +238,7 @@ export function InvoicePreview({ formState, totals, invoiceNumber, date, busines
                   <tr>
                     <td
                       colSpan={6}
-                      className="border-y border-gray-300 px-3 py-1 text-[11.5px] font-bold uppercase tracking-wide"
+                      className="border-y border-gray-300 px-3 py-1 text-[11.5px] print:text-[10.5px] font-bold uppercase tracking-wide"
                     >
                       Other Charges
                     </td>
@@ -277,47 +266,49 @@ export function InvoicePreview({ formState, totals, invoiceNumber, date, busines
         </tbody>
       </table>
 
+      {/* Summary block kept together on one page when printing */}
+      <div className="print:break-inside-avoid">
       {/* ── Totals ── */}
       <div className="flex justify-end border-b border-gray-400">
-        <div className="w-72">
-          <div className="flex justify-between border-t border-gray-300 px-3 py-1">
+        <div className="w-72 border-l border-gray-400">
+          <div className="flex justify-between border-t border-gray-300 px-3 py-1 print:py-0.5">
             <span className="text-gray-800">Subtotal</span>
             <span className="font-medium">{formatINR(subtotal)}</span>
           </div>
           {transactionType === 'intra' ? (
             <>
-              <div className="flex justify-between border-t border-gray-300 px-3 py-1">
+              <div className="flex justify-between border-t border-gray-300 px-3 py-1 print:py-0.5">
                 <span className="text-gray-800">Add : CGST @ {totals.cgstRate.toFixed(2)}%</span>
                 <span className="font-medium">{formatINR(totals.cgstAmount)}</span>
               </div>
-              <div className="flex justify-between border-t border-gray-300 px-3 py-1">
+              <div className="flex justify-between border-t border-gray-300 px-3 py-1 print:py-0.5">
                 <span className="text-gray-800">Add : SGST @ {totals.sgstRate.toFixed(2)}%</span>
                 <span className="font-medium">{formatINR(totals.sgstAmount)}</span>
               </div>
             </>
           ) : (
-            <div className="flex justify-between border-t border-gray-300 px-3 py-1">
+            <div className="flex justify-between border-t border-gray-300 px-3 py-1 print:py-0.5">
               <span className="text-gray-800">Add : IGST @ {totals.igstRate.toFixed(2)}%</span>
               <span className="font-medium">{formatINR(totals.igstAmount)}</span>
             </div>
           )}
           {formState.freight > 0 && (
-            <div className="flex justify-between border-t border-gray-300 px-3 py-1">
+            <div className="flex justify-between border-t border-gray-300 px-3 py-1 print:py-0.5">
               <span className="text-gray-800">Freight</span>
               <span className="font-medium">{formatINR(formState.freight)}</span>
             </div>
           )}
           {roundOff !== 0 && (
-            <div className="flex justify-between border-t border-gray-300 px-3 py-1">
+            <div className="flex justify-between border-t border-gray-300 px-3 py-1 print:py-0.5">
               <span className="text-gray-800">Round Off</span>
               <span className="font-medium">
                 {roundOff > 0 ? '+' : '−'}{formatINR(Math.abs(roundOff))}
               </span>
             </div>
           )}
-          <div className="flex justify-between border-t border-gray-400 bg-gray-50 px-3 py-2">
+          <div className="flex justify-between border-t border-gray-400 bg-gray-50 px-3 py-2 print:py-1">
             <span className="font-bold uppercase tracking-wide">Grand Total</span>
-            <span className="font-bold text-[15px] text-[#8B2035]">
+            <span className="font-bold text-[15px] print:text-[13.5px] text-[#8B2035]">
               {formatINR(grandTotalRounded)}
             </span>
           </div>
@@ -325,8 +316,8 @@ export function InvoicePreview({ formState, totals, invoiceNumber, date, busines
       </div>
 
       {/* ── HSN/SAC tax summary ── */}
-      <table className="w-full border-collapse border-b border-gray-400 text-[11.5px]">
-        <thead>
+      <table className="w-full border-collapse border-b border-gray-400 text-[11.5px] print:text-[10.5px]">
+        <thead className="print:[&_th]:py-0.5">
           <tr className="border-b border-gray-300 bg-gray-50">
             <th className="border-r border-gray-300 px-2 py-1 text-left font-semibold uppercase tracking-wide text-gray-800">
               HSN/SAC
@@ -403,7 +394,7 @@ export function InvoicePreview({ formState, totals, invoiceNumber, date, busines
       </div>
 
       {/* ── Colour spec ── */}
-      <div className="flex flex-wrap gap-6 border-b border-gray-400 px-3 py-1.5 text-gray-800">
+      <div className="flex flex-wrap gap-6 border-b border-gray-400 px-3 py-1.5 print:py-0.5 text-gray-800">
         <span>
           Top Shutter: <span className="font-medium text-gray-900">{formState.shutterTop || '—'}</span>
         </span>
@@ -440,22 +431,24 @@ export function InvoicePreview({ formState, totals, invoiceNumber, date, busines
       <div className="grid grid-cols-2">
         <div className={`${CELL} border-r border-gray-400`}>
           <div className={`${LABEL} mb-1`}>Terms and Conditions</div>
-          <div className="whitespace-pre-line text-gray-900">
+          <div className="whitespace-pre-line text-gray-900 print:text-[9.5px] print:leading-tight">
             {businessProfile?.terms_conditions || 'E.& O.E.'}
           </div>
           {formState.notes && (
-            <div className="mt-2 whitespace-pre-line text-gray-800">{formState.notes}</div>
+            <div className="mt-2 whitespace-pre-line text-gray-800 print:mt-1 print:text-[9.5px] print:leading-tight">{formState.notes}</div>
           )}
         </div>
-        <div className={`${CELL} flex min-h-28 flex-col justify-between`}>
-          <div className="flex items-start justify-between text-gray-800">
-            <span>Receiver&apos;s Signature</span>
+        <div className="grid grid-cols-2">
+          {/* Receiver's box */}
+          <div className={`${CELL} min-h-24 border-r border-gray-400 text-gray-800 print:min-h-16`}>
+            Receiver&apos;s Signature
           </div>
-          <div className="self-end text-right">
+          {/* Business signatory box */}
+          <div className={`${CELL} flex flex-col justify-between text-right`}>
             <div className="text-gray-800">
               For <span className="font-semibold text-gray-900">{businessName}</span>
             </div>
-            <div className="mt-6 border-t border-gray-400 pt-1 text-gray-800">
+            <div className="mt-8 print:mt-3 border-t border-gray-400 pt-1 text-gray-800">
               Authorised Signatory
             </div>
           </div>
@@ -463,8 +456,9 @@ export function InvoicePreview({ formState, totals, invoiceNumber, date, busines
       </div>
 
       {/* ── Footer ── */}
-      <div className="border-t border-gray-400 py-2 text-center text-[10.5px] italic text-gray-500">
+      <div className="border-t border-gray-400 py-2 print:py-0.5 text-center text-[10.5px] print:text-[8.5px] italic text-gray-500">
         This is a computer-generated invoice and does not require a physical signature.
+      </div>
       </div>
     </div>
   )

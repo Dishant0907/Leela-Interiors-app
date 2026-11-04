@@ -101,6 +101,7 @@ export type Database = {
           civil_total: number
           client_address: string | null
           client_gstin: string | null
+          place_of_supply_code: string | null
           client_id: string | null
           client_name: string
           client_phone: string | null
@@ -136,6 +137,7 @@ export type Database = {
           civil_total?: number
           client_address?: string | null
           client_gstin?: string | null
+          place_of_supply_code?: string | null
           client_id?: string | null
           client_name: string
           client_phone?: string | null
@@ -171,6 +173,7 @@ export type Database = {
           civil_total?: number
           client_address?: string | null
           client_gstin?: string | null
+          place_of_supply_code?: string | null
           client_id?: string | null
           client_name?: string
           client_phone?: string | null
@@ -215,6 +218,7 @@ export type Database = {
           cgst_rate: number
           civil_total: number
           client_gstin: string | null
+          place_of_supply_code: string | null
           client_id: string | null
           costing_id: string
           created_at: string | null
@@ -242,6 +246,7 @@ export type Database = {
           cgst_rate?: number
           civil_total?: number
           client_gstin?: string | null
+          place_of_supply_code?: string | null
           client_id?: string | null
           costing_id: string
           created_at?: string | null
@@ -269,6 +274,7 @@ export type Database = {
           cgst_rate?: number
           civil_total?: number
           client_gstin?: string | null
+          place_of_supply_code?: string | null
           client_id?: string | null
           costing_id?: string
           created_at?: string | null

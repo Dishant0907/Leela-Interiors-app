@@ -164,7 +164,33 @@
 @media print {
   @page {
     size: A4 portrait;
-    margin: 14mm;
+    margin: 8mm;
+  }
+  /* Let the document paginate naturally; app shell wrappers must not clip it */
+  html, body {
+    height: auto !important;
+    overflow: visible !important;
+  }
+  body {
+    display: block !important;
+  }
+  main {
+    overflow: visible !important;
+  }
+  * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  /* Thin light-grey borders wash out in PDFs — darken them for the invoice */
+  .invoice-doc,
+  .invoice-doc .border-gray-400 {
+    border-color: #4b5563;
+  }
+  .invoice-doc .border-gray-300 {
+    border-color: #9ca3af;
+  }
+  .invoice-doc .border-gray-200 {
+    border-color: #d1d5db;
   }
 }
 

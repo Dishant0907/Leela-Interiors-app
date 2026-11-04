@@ -19,6 +19,8 @@ export interface CostingFormState {
   clientAddress: string
   clientReference: string
   clientGstin?: string
+  /** GST state code of the delivery state (Place of Supply). Undefined = use default. */
+  placeOfSupplyCode?: string
   shutterTop: string
   shutterBase: string
   cabinetColor: string

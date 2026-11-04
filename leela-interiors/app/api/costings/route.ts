@@ -79,6 +79,7 @@ export async function POST(request: NextRequest) {
         client_address: body.clientAddress || null,
         client_reference: body.clientReference || null,
         client_gstin: body.clientGstin || null,
+        place_of_supply_code: body.placeOfSupplyCode || null,
         shutter_top: body.shutterTop || null,
         shutter_base: body.shutterBase || null,
         cabinet_color: body.cabinetColor || null,

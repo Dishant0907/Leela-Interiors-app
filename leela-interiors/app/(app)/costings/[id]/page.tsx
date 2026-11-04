@@ -41,6 +41,7 @@ export default async function CostingDetailPage({
     clientAddress: costing.client_address ?? '',
     clientReference: costing.client_reference ?? '',
     clientGstin: costing.client_gstin ?? undefined,
+    placeOfSupplyCode: costing.place_of_supply_code ?? undefined,
     shutterTop: costing.shutter_top ?? '',
     shutterBase: costing.shutter_base ?? '',
     cabinetColor: costing.cabinet_color ?? '',

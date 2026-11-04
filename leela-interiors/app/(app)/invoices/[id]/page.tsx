@@ -65,6 +65,7 @@ export default async function InvoiceDetailPage({
     clientAddress: costing?.client_address ?? '',
     clientReference: costing?.client_reference ?? '',
     clientGstin: invoice.client_gstin ?? undefined,
+    placeOfSupplyCode: invoice.place_of_supply_code ?? undefined,
     shutterTop: costing?.shutter_top ?? '',
     shutterBase: costing?.shutter_base ?? '',
     cabinetColor: costing?.cabinet_color ?? '',
@@ -107,7 +108,7 @@ export default async function InvoiceDetailPage({
     : null
 
   return (
-    <div className="p-4 sm:p-6 max-w-3xl mx-auto">
+    <div className="p-4 sm:p-6 max-w-3xl mx-auto print:p-0 print:max-w-none">
       <FirstRunBanner show={!businessProfile?.gstin || !businessProfile?.business_name} />
       {/* Action bar — hidden in print */}
       <div className="flex flex-wrap items-center justify-between gap-3 mb-6 print:hidden">
