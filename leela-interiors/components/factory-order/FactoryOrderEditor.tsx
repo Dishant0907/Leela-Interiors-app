@@ -1,10 +1,11 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react'
+import { ArrowDown, ArrowUp, CopyPlus, Plus, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { EditingBuddy, type BuddyNote } from './EditingBuddy'
 import { FACTORY_SECTIONS, FACTORY_SECTION_LABELS, FACTORY_STATUSES, FACTORY_STATUS_LABELS } from '@/lib/constants'
 import { itemSqft, nextStatus, sectionSqft, SQFT_SECTIONS } from '@/lib/factory-order'
 import type { FactoryItemMeta, FactoryOrder, FactoryOrderItem, FactorySection } from '@/types/factory-order'
@@ -19,6 +20,7 @@ interface ExtraField {
   key: keyof FactoryItemMeta
   label: string
   numeric?: boolean
+  options?: string[]
   width: string
 }
 
@@ -30,7 +32,7 @@ const EXTRAS: Record<FactorySection, ExtraField[]> = {
     { key: 'shelf_type', label: 'GL/BRD', width: 'w-16' },
     { key: 'shelf_qty', label: 'Shelf Qty', numeric: true, width: 'w-16' },
   ],
-  shutter: [{ key: 'shutter_type', label: 'Type', width: 'w-24' }],
+  shutter: [{ key: 'shutter_type', label: 'Type', options: ['Door', 'Front', 'Filler'], width: 'w-24' }],
   accessories: [],
   hardware: [],
   other: [],
@@ -38,6 +40,118 @@ const EXTRAS: Record<FactorySection, ExtraField[]> = {
 
 const CELL = 'h-7 px-1.5 text-sm'
 const TH = 'px-1.5 py-2 text-left text-xs font-medium uppercase tracking-wider text-text-muted whitespace-nowrap'
+
+// Material / Finish dropdowns per section. Anything not listed stays free text
+// (e.g. cabinet Finish holds laminate shade codes, so it must not be a fixed list).
+const MATERIALS = ['Ply', 'HDHMR', 'MDF', 'Glass']
+const COLUMN_OPTIONS: Partial<Record<FactorySection, { material?: string[]; finish?: string[] }>> = {
+  cabinet: { material: MATERIALS },
+  shutter: { material: MATERIALS, finish: ['Laminate', 'Acrylic', 'PU', 'Veneer', 'Glass'] },
+}
+
+const TEXTAREA_BASE =
+  'block w-full resize-none overflow-hidden rounded-lg border border-input bg-transparent outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30'
+
+// Wrapping, auto-growing text field so long descriptions stay fully visible.
+function AutoTextarea({
+  value,
+  onChange,
+  className,
+}: {
+  value: string
+  onChange: (v: string) => void
+  className?: string
+}) {
+  const ref = useRef<HTMLTextAreaElement>(null)
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return
+    el.style.height = 'auto'
+    el.style.height = `${el.scrollHeight}px`
+  }, [value])
+  return (
+    <textarea
+      ref={ref}
+      rows={1}
+      value={value}
+      onChange={(e) => onChange(e.target.value.replace(/\n/g, ' '))}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') e.preventDefault()
+      }}
+      className={`${TEXTAREA_BASE} ${className ?? ''}`}
+    />
+  )
+}
+
+const CUSTOM = '__custom__'
+
+function CellInput({
+  options,
+  allowCustom,
+  value,
+  className,
+  onChange,
+}: {
+  options?: string[]
+  /** Adds a "Custom…" entry that swaps the dropdown for a text box. */
+  allowCustom?: boolean
+  value: string | number | undefined
+  className?: string
+  onChange: (value: string) => void
+}) {
+  const [custom, setCustom] = useState(false)
+
+  if (!options) {
+    return <Input className={className} value={value ?? ''} onChange={(e) => onChange(e.target.value)} />
+  }
+
+  if (custom) {
+    return (
+      <div className="flex items-center gap-1">
+        <Input
+          autoFocus
+          className={className}
+          placeholder="Type custom…"
+          value={value ?? ''}
+          onChange={(e) => onChange(e.target.value)}
+        />
+        <button
+          type="button"
+          aria-label="Back to list"
+          title="Back to list"
+          className="shrink-0 px-1 text-sm leading-none text-text-muted hover:text-text-primary"
+          onClick={() => setCustom(false)}
+        >
+          ×
+        </button>
+      </div>
+    )
+  }
+
+  const current = value === undefined ? '' : String(value)
+  // Keep saved values that aren't in the list (legacy or custom) selectable instead of silently dropping them.
+  const choices = current && !options.includes(current) ? [...options, current] : options
+  return (
+    <select
+      className={`${className ?? ''} w-full rounded-lg border border-input bg-transparent outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50`}
+      value={current}
+      onChange={(e) => {
+        if (e.target.value === CUSTOM) {
+          setCustom(true)
+          onChange('')
+        } else {
+          onChange(e.target.value)
+        }
+      }}
+    >
+      <option value="">—</option>
+      {choices.map((o) => (
+        <option key={o} value={o}>{o}</option>
+      ))}
+      {allowCustom && <option value={CUSTOM}>Custom…</option>}
+    </select>
+  )
+}
 
 function MField({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -94,6 +208,8 @@ export function FactoryOrderEditor({ order, initialItems, exportName }: Props) {
   const [saving, setSaving] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
   const [advancing, setAdvancing] = useState(false)
+  const [buddyNote, setBuddyNote] = useState<BuddyNote | null>(null)
+  const [activeSection, setActiveSection] = useState<FactorySection | null>(null)
 
   const next = nextStatus(order.status)
 
@@ -103,6 +219,20 @@ export function FactoryOrderEditor({ order, initialItems, exportName }: Props) {
 
   function updateMeta(id: string, patch: Partial<FactoryItemMeta>) {
     setItems((prev) => prev.map((i) => (i.id === id ? { ...i, meta: { ...i.meta, ...patch } } : i)))
+  }
+
+  // Copy this row's description into the next row of the same section (adds a new row if it is the last).
+  function copyDescriptionDown(id: string) {
+    setItems((prev) => {
+      const source = prev.find((i) => i.id === id)
+      if (!source) return prev
+      const sameSection = prev.filter((i) => i.section === source.section)
+      const target = sameSection[sameSection.findIndex((i) => i.id === id) + 1]
+      if (target) {
+        return prev.map((i) => (i.id === target.id ? { ...i, description: source.description } : i))
+      }
+      return [...prev, { ...newItem(source.section), description: source.description }]
+    })
   }
 
   function move(id: string, delta: -1 | 1) {
@@ -123,6 +253,7 @@ export function FactoryOrderEditor({ order, initialItems, exportName }: Props) {
   async function save(): Promise<boolean> {
     setSaving(true)
     setMessage(null)
+    setBuddyNote({ kind: 'saving' })
     const res = await fetch(`/api/factory-orders/${order.id}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
@@ -148,12 +279,39 @@ export function FactoryOrderEditor({ order, initialItems, exportName }: Props) {
     if (!res.ok) {
       const json = await res.json().catch(() => null)
       setMessage(json?.error ?? 'Save failed')
+      setBuddyNote({ kind: 'error', text: json?.error ?? 'Save failed' })
       return false
     }
     setMessage('Saved')
+    setBuddyNote({ kind: 'saved' })
     router.refresh()
     return true
   }
+
+  // Ctrl/Cmd+S saves. The ref keeps the handler pointing at the latest save() (fresh state).
+  const saveRef = useRef(save)
+  const busyRef = useRef(false)
+  useEffect(() => {
+    saveRef.current = save
+    busyRef.current = saving || advancing
+  })
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 's') {
+        e.preventDefault()
+        if (!busyRef.current) void saveRef.current()
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [])
+
+  // "Saved" / error notes fade out by themselves.
+  useEffect(() => {
+    if (!buddyNote || buddyNote.kind === 'saving') return
+    const t = setTimeout(() => setBuddyNote(null), buddyNote.kind === 'saved' ? 3500 : 7000)
+    return () => clearTimeout(t)
+  }, [buddyNote])
 
   async function advance() {
     if (!next) return
@@ -197,7 +355,16 @@ export function FactoryOrderEditor({ order, initialItems, exportName }: Props) {
   }
 
   return (
-    <div className="space-y-6">
+    <div
+      className="space-y-6"
+      onFocus={(e) => {
+        const el = (e.target as HTMLElement).closest<HTMLElement>('[data-section]')
+        setActiveSection((el?.dataset.section as FactorySection | undefined) ?? null)
+      }}
+    >
+      {/* Floating, draggable helper that says which section is being edited. Fixed-position, so it never shifts the page. */}
+      <EditingBuddy label={activeSection ? FACTORY_SECTION_LABELS[activeSection] : null} note={buddyNote} />
+
       {/* Status stepper */}
       <div className="flex flex-wrap items-center gap-2 print:hidden">
         {FACTORY_STATUSES.map((s, idx) => {
@@ -297,7 +464,11 @@ export function FactoryOrderEditor({ order, initialItems, exportName }: Props) {
         const extras = EXTRAS[section]
         const showSqft = SQFT_SECTIONS.includes(section)
         return (
-          <div key={section} className="rounded-xl border border-border bg-white">
+          <div
+            key={section}
+            data-section={section}
+            className={`rounded-xl border bg-white ${activeSection === section ? 'border-amber-400 ring-2 ring-amber-300' : 'border-border'}`}
+          >
             <div className="flex items-center justify-between border-b border-border px-4 py-2">
               <h2 className="text-sm font-semibold text-text-primary">
                 {FACTORY_SECTION_LABELS[section]}
@@ -318,6 +489,9 @@ export function FactoryOrderEditor({ order, initialItems, exportName }: Props) {
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-medium text-text-muted">Item {idx + 1}</span>
                       <div className="flex items-center">
+                        <button type="button" aria-label="Copy description to next row" title="Copy description to next row" className="flex h-10 w-10 items-center justify-center text-text-muted" onClick={() => copyDescriptionDown(item.id)}>
+                          <CopyPlus className="h-4 w-4" />
+                        </button>
                         <button type="button" aria-label="Move up" className="flex h-10 w-10 items-center justify-center text-text-muted" onClick={() => move(item.id, -1)}>
                           <ArrowUp className="h-4 w-4" />
                         </button>
@@ -330,7 +504,7 @@ export function FactoryOrderEditor({ order, initialItems, exportName }: Props) {
                       </div>
                     </div>
                     <MField label="Description">
-                      <Input value={item.description} onChange={(e) => updateItem(item.id, { description: e.target.value })} />
+                      <AutoTextarea className="min-h-10 px-2.5 py-2 text-base" value={item.description} onChange={(v) => updateItem(item.id, { description: v })} />
                     </MField>
                     <div className="grid grid-cols-4 gap-2">
                       {(['width', 'depth', 'height'] as const).map((dim) => (
@@ -356,24 +530,30 @@ export function FactoryOrderEditor({ order, initialItems, exportName }: Props) {
                     <div className="grid grid-cols-2 gap-2">
                       {(['material', 'finish', 'hardware'] as const).map((f) => (
                         <MField key={f} label={f.charAt(0).toUpperCase() + f.slice(1)}>
-                          <Input value={item[f]} onChange={(e) => updateItem(item.id, { [f]: e.target.value })} />
+                          <CellInput
+                            allowCustom
+                            className="h-9 px-2 text-sm"
+                            options={f === 'hardware' ? undefined : COLUMN_OPTIONS[section]?.[f]}
+                            value={item[f]}
+                            onChange={(v) => updateItem(item.id, { [f]: v })}
+                          />
                         </MField>
                       ))}
                       {extras.map((x) => (
                         <MField key={x.key} label={x.label}>
-                          <Input
-                            value={item.meta[x.key] ?? ''}
-                            onChange={(e) =>
-                              updateMeta(item.id, {
-                                [x.key]: x.numeric ? (toNumber(e.target.value) ?? undefined) : e.target.value,
-                              })
+                          <CellInput
+                            options={x.options}
+                            className="h-9 px-2 text-sm"
+                            value={item.meta[x.key]}
+                            onChange={(v) =>
+                              updateMeta(item.id, { [x.key]: x.numeric ? (toNumber(v) ?? undefined) : v })
                             }
                           />
                         </MField>
                       ))}
                     </div>
                     <MField label="Remarks">
-                      <Input value={item.remarks} onChange={(e) => updateItem(item.id, { remarks: e.target.value })} />
+                      <AutoTextarea className="min-h-10 px-2.5 py-2 text-base" value={item.remarks} onChange={(v) => updateItem(item.id, { remarks: v })} />
                     </MField>
                   </div>
                 ))}
@@ -406,7 +586,7 @@ export function FactoryOrderEditor({ order, initialItems, exportName }: Props) {
                       <tr key={item.id} className="border-b border-border last:border-0">
                         <td className="px-1.5 text-xs text-text-muted">{idx + 1}</td>
                         <td className="p-1">
-                          <Input className={`${CELL} min-w-64`} value={item.description} onChange={(e) => updateItem(item.id, { description: e.target.value })} />
+                          <AutoTextarea className="min-h-7 min-w-72 px-1.5 py-1 text-sm" value={item.description} onChange={(v) => updateItem(item.id, { description: v })} />
                         </td>
                         {(['width', 'depth', 'height'] as const).map((dim) => (
                           <td key={dim} className="p-1">
@@ -431,26 +611,34 @@ export function FactoryOrderEditor({ order, initialItems, exportName }: Props) {
                         )}
                         {(['material', 'finish', 'hardware'] as const).map((f) => (
                           <td key={f} className="p-1">
-                            <Input className={`${CELL} w-28`} value={item[f]} onChange={(e) => updateItem(item.id, { [f]: e.target.value })} />
+                            <CellInput
+                              allowCustom
+                              className={`${CELL} w-28`}
+                              options={f === 'hardware' ? undefined : COLUMN_OPTIONS[section]?.[f]}
+                              value={item[f]}
+                              onChange={(v) => updateItem(item.id, { [f]: v })}
+                            />
                           </td>
                         ))}
                         {extras.map((x) => (
                           <td key={x.key} className="p-1">
-                            <Input
+                            <CellInput
+                              options={x.options}
                               className={`${CELL} ${x.width}`}
-                              value={item.meta[x.key] ?? ''}
-                              onChange={(e) =>
-                                updateMeta(item.id, {
-                                  [x.key]: x.numeric ? (toNumber(e.target.value) ?? undefined) : e.target.value,
-                                })
+                              value={item.meta[x.key]}
+                              onChange={(v) =>
+                                updateMeta(item.id, { [x.key]: x.numeric ? (toNumber(v) ?? undefined) : v })
                               }
                             />
                           </td>
                         ))}
                         <td className="p-1">
-                          <Input className={`${CELL} w-40`} value={item.remarks} onChange={(e) => updateItem(item.id, { remarks: e.target.value })} />
+                          <AutoTextarea className="min-h-7 w-48 px-1.5 py-1 text-sm" value={item.remarks} onChange={(v) => updateItem(item.id, { remarks: v })} />
                         </td>
                         <td className="whitespace-nowrap p-1">
+                          <button type="button" aria-label="Copy description to next row" title="Copy description to next row" className="p-1 text-text-muted hover:text-text-primary" onClick={() => copyDescriptionDown(item.id)}>
+                            <CopyPlus className="h-3.5 w-3.5" />
+                          </button>
                           <button type="button" aria-label="Move up" className="p-1 text-text-muted hover:text-text-primary" onClick={() => move(item.id, -1)}>
                             <ArrowUp className="h-3.5 w-3.5" />
                           </button>
