@@ -153,6 +153,84 @@ function CellInput({
   )
 }
 
+type ClientSuggestion = { id: string; name: string; phone: string | null; address: string | null }
+
+// Client name box with a dropdown of saved clients: opens on click (recent clients) and filters as you type.
+function ClientNameField({
+  value,
+  onChange,
+  onPick,
+}: {
+  value: string
+  onChange: (v: string) => void
+  onPick: (c: ClientSuggestion) => void
+}) {
+  const wrapperRef = useRef<HTMLDivElement>(null)
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const [suggestions, setSuggestions] = useState<ClientSuggestion[]>([])
+  const [open, setOpen] = useState(false)
+
+  function search(q: string, delay = 0) {
+    if (timer.current) clearTimeout(timer.current)
+    timer.current = setTimeout(() => {
+      fetch(`/api/clients?q=${encodeURIComponent(q.trim())}`)
+        .then((r) => r.json())
+        .then((json) => {
+          if (Array.isArray(json.data)) {
+            setSuggestions(json.data)
+            setOpen(json.data.length > 0)
+          }
+        })
+        .catch(() => {})
+    }, delay)
+  }
+
+  useEffect(() => {
+    function onDown(e: MouseEvent) {
+      if (wrapperRef.current && !wrapperRef.current.contains(e.target as Node)) setOpen(false)
+    }
+    document.addEventListener('mousedown', onDown)
+    return () => document.removeEventListener('mousedown', onDown)
+  }, [])
+
+  return (
+    <div className="space-y-1 text-xs font-medium text-text-muted">
+      <label htmlFor="fo-client-name">Client name</label>
+      <div ref={wrapperRef} className="relative">
+        <Input
+          id="fo-client-name"
+          autoComplete="off"
+          placeholder="Click to pick a client, or type"
+          value={value}
+          onChange={(e) => {
+            onChange(e.target.value)
+            search(e.target.value, 200)
+          }}
+          onFocus={() => search(value)}
+        />
+        {open && (
+          <ul className="absolute z-50 mt-1 max-h-64 w-full overflow-y-auto rounded-lg border border-border bg-white text-sm shadow-md">
+            {suggestions.map((c) => (
+              <li
+                key={c.id}
+                className="cursor-pointer px-3 py-2 transition-colors hover:bg-bg-surface"
+                onMouseDown={(e) => {
+                  e.preventDefault()
+                  onPick(c)
+                  setOpen(false)
+                }}
+              >
+                <span className="font-medium text-text-primary">{c.name}</span>
+                {c.phone && <span className="ml-2 text-text-muted">{c.phone}</span>}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </div>
+  )
+}
+
 function MField({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <label className="block space-y-1 text-[11px] font-medium text-text-muted">
@@ -389,9 +467,20 @@ export function FactoryOrderEditor({ order, initialItems, exportName }: Props) {
 
       {/* Header fields */}
       <div className="grid grid-cols-1 gap-3 rounded-xl border border-border bg-white p-4 md:grid-cols-4">
+        <ClientNameField
+          value={header.client_name}
+          onChange={(v) => setHeader((h) => ({ ...h, client_name: v }))}
+          onPick={(c) =>
+            setHeader((h) => ({
+              ...h,
+              client_name: c.name,
+              contact_phone: h.contact_phone || c.phone || '',
+              site_address: h.site_address || c.address || '',
+            }))
+          }
+        />
         {(
           [
-            ['client_name', 'Client name'],
             ['box_colour', 'Box colour'],
             ['shutter_colour', 'Shutter colour'],
             ['front_edge', 'Front edge'],
