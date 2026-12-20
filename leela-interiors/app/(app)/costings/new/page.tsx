@@ -88,11 +88,11 @@ function NewCostingPageInner() {
   }
 
   return (
-    <div className="flex h-full min-h-screen flex-col">
+    <div className="flex h-full min-h-screen flex-col lg:h-[calc(100vh-2.75rem)] lg:min-h-0 lg:overflow-hidden">
       <div className="px-4 pt-4 sm:px-6 sm:pt-6">
         <FirstRunBanner show={!businessProfile?.gstin || !businessProfile?.business_name} />
       </div>
-      <div className="flex flex-1">
+      <div className="flex min-h-0 flex-1">
       {/* Form (full width on mobile, 60% on lg+) */}
       <div className="w-full min-w-0 overflow-y-auto lg:w-3/5">
         <CostingForm onUpdate={setPreviewState} initialState={initialState ?? undefined} />

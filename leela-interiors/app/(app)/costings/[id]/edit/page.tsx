@@ -64,7 +64,7 @@ export default function EditCostingPage() {
   }
 
   return (
-    <div className="flex h-full min-h-screen">
+    <div className="flex h-full min-h-screen lg:h-[calc(100vh-2.75rem)] lg:min-h-0 lg:overflow-hidden">
       {/* Form (full width on mobile, 60% on lg+) */}
       <div className="w-full min-w-0 overflow-y-auto lg:w-3/5">
         <CostingForm

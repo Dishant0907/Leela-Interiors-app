@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { Eye, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 
-// Desktop (lg+): sticky side pane. Below lg: hidden until the floating
+// Desktop (lg+): side pane with its own scroll, independent of the form. Below lg: hidden until the floating
 // "Preview" button opens it as a full-screen overlay.
 export function LivePreviewPane({ children }: { children: React.ReactNode }) {
   const [open, setOpen] = useState(false)
@@ -22,11 +22,11 @@ export function LivePreviewPane({ children }: { children: React.ReactNode }) {
       <div
         className={
           open
-            ? 'fixed inset-0 z-60 block overflow-y-auto bg-gray-100 lg:static lg:z-auto lg:w-2/5 lg:border-l lg:border-border'
+            ? 'fixed inset-0 z-60 block overflow-y-auto bg-gray-100 lg:static lg:z-auto lg:w-2/5 lg:border-l lg:border-border lg:overflow-y-auto'
             : 'hidden lg:block lg:w-2/5 lg:border-l lg:border-border lg:bg-gray-100 lg:overflow-y-auto'
         }
       >
-        <div className="p-4 lg:sticky lg:top-0 lg:max-h-screen lg:overflow-y-auto">
+        <div className="p-4">
           <div className="mb-3 flex items-center justify-between">
             <p className="text-xs font-semibold uppercase tracking-wider text-text-muted">Live Preview</p>
             <button
