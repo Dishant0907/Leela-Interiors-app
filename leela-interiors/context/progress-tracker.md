@@ -12,6 +12,7 @@ Update this file whenever the current phase, active feature, or implementation s
 
 ## Completed
 
+* Costings list — latest first + filters: app/(app)/costings/page.tsx now orders by costing_date desc then created_at desc (so same-day costings show newest first) and hands rows to new client component app/(app)/costings/CostingsList.tsx, which filters client-side by search (number/client), status, and date range (from/to) with a Clear button.
 * Factory order custom option (2026-12-17) — Material / Finish dropdowns have a "Custom…" entry (`allowCustom` on `CellInput`) that swaps the select for a text box (× returns to the list). Saved custom values reappear as an extra option on reload. Shutter Type stays a fixed list. Custom values are per-row, not added to the shared lists.
 * Factory order wrapping Description/Remarks (2026-12-17) — in `FactoryOrderEditor.tsx`, Description and Remarks are now an auto-growing `AutoTextarea` (wraps and grows instead of clipping long text) on both the desktop table and mobile cards; Enter is blocked and newlines stripped so values stay single-line. No DB/validator change. `tsc --noEmit` passes; not yet checked in the browser.
 * Factory order copy-description button (2026-12-17) — each row in `FactoryOrderEditor.tsx` (desktop actions cell and mobile card header) has a `CopyPlus` button that copies its Description into the next row of the same section, or adds a new row with it if it is the last. Client state only; no DB change. `tsc --noEmit` passes; not yet checked in the browser.
