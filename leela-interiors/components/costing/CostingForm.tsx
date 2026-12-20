@@ -303,26 +303,98 @@ export function CostingForm({ onUpdate, initialState, costingId }: CostingFormPr
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state])
 
+  // ── Saving ────────────────────────────────────────────────────────────────
+  // Manual saves (button, Ctrl+S) and autosaves share one persist() path. The first save of a
+  // new costing POSTs and remembers the new id; every later save PUTs to that same record.
+  const savedIdRef = useRef<string | null>(costingId ?? null)
+  // JSON of the last state known to be on the server (null = nothing saved yet)
+  const lastSavedRef = useRef<string | null>(costingId ? JSON.stringify(toApiState(state)) : null)
+  // Saves run one at a time so an autosave can never race a manual save into a duplicate POST
+  const queueRef = useRef<Promise<unknown>>(Promise.resolve())
+  const [autoSavedAt, setAutoSavedAt] = useState<Date | null>(null)
+  const [autoSaveFailed, setAutoSaveFailed] = useState(false)
+
+  async function persist(body: CostingFormState): Promise<string> {
+    const existingId = savedIdRef.current
+    const res = await fetch(existingId ? `/api/costings/${existingId}` : '/api/costings', {
+      method: existingId ? 'PUT' : 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    })
+    const json = await res.json()
+    if (!res.ok) throw new Error(json.error ?? 'Save failed')
+    const id: string = existingId ?? json.data.id
+    if (!existingId) {
+      savedIdRef.current = id
+      // Point the URL at the edit page so a reload doesn't start a blank (duplicate) costing
+      window.history.replaceState(null, '', `/costings/${id}/edit`)
+    }
+    lastSavedRef.current = JSON.stringify(body)
+    return id
+  }
+
+  function enqueueSave(body: CostingFormState): Promise<string> {
+    const run = queueRef.current.then(() => persist(body))
+    queueRef.current = run.catch(() => {})
+    return run
+  }
+
   async function handleSave() {
     setSaving(true)
     setError(null)
     try {
-      const isEdit = Boolean(costingId)
-      const res = await fetch(isEdit ? `/api/costings/${costingId}` : '/api/costings', {
-        method: isEdit ? 'PUT' : 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(apiState),
-      })
-      const json = await res.json()
-      if (!res.ok) {
-        throw new Error(json.error ?? 'Save failed')
-      }
-      router.push(`/costings/${isEdit ? costingId : json.data.id}`)
+      const id = await enqueueSave(apiState)
+      router.push(`/costings/${id}`)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Save failed')
       setSaving(false)
     }
   }
+
+  // Autosave every 30s while there are unsaved changes. Refs keep the timer pointing at fresh state.
+  const AUTOSAVE_MS = 30_000
+  const latestStateRef = useRef(apiState)
+  const autosavingRef = useRef(false)
+  const saveRef = useRef(handleSave)
+  const enqueueSaveRef = useRef(enqueueSave)
+  const savingRef = useRef(false)
+  useEffect(() => {
+    latestStateRef.current = apiState
+    saveRef.current = handleSave
+    enqueueSaveRef.current = enqueueSave
+    savingRef.current = saving
+  })
+  useEffect(() => {
+    const timer = setInterval(async () => {
+      if (savingRef.current || autosavingRef.current) return
+      const body = latestStateRef.current
+      if (!body.clientName.trim()) return // don't create a nameless record
+      if (JSON.stringify(body) === lastSavedRef.current) return // nothing changed
+      autosavingRef.current = true
+      try {
+        await enqueueSaveRef.current(body)
+        setAutoSavedAt(new Date())
+        setAutoSaveFailed(false)
+      } catch {
+        setAutoSaveFailed(true)
+      } finally {
+        autosavingRef.current = false
+      }
+    }, AUTOSAVE_MS)
+    return () => clearInterval(timer)
+  }, [])
+
+  // Ctrl/Cmd+S saves. The ref keeps the handler pointing at the latest handleSave() (fresh state).
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 's') {
+        e.preventDefault()
+        if (!savingRef.current) void saveRef.current()
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [])
 
   return (
     <div className="max-w-3xl mx-auto p-4 sm:p-6 space-y-5">
@@ -331,6 +403,14 @@ export function CostingForm({ onUpdate, initialState, costingId }: CostingFormPr
         <h1 className="text-xl sm:text-2xl font-semibold text-text-primary">{costingId ? 'Edit Costing' : 'New Costing'}</h1>
         <div className="flex items-center gap-3">
           {error && <span className="text-sm text-destructive">{error}</span>}
+          {!error && autoSaveFailed && (
+            <span className="text-xs text-destructive">Autosave failed — will retry</span>
+          )}
+          {!error && !autoSaveFailed && autoSavedAt && (
+            <span className="text-xs text-text-muted">
+              Autosaved {autoSavedAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+            </span>
+          )}
           <Button onClick={handleSave} disabled={saving}>
             <Save className="h-4 w-4" />
             {saving ? 'Saving…' : 'Save'}
