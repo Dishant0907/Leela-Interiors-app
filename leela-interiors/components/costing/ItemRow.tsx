@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useRef } from 'react'
+import { useState, useRef, useLayoutEffect } from 'react'
 import { Trash2 } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
@@ -43,6 +43,15 @@ export function ItemRow({ item, index, onChange, onRemove, suggestions = [] }: I
   const [open, setOpen] = useState(false)
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const descAC = useAutocorrect((v) => onChange('description', v))
+  const descRef = useRef<HTMLTextAreaElement>(null)
+
+  // Auto-grow the description box to fit its content
+  useLayoutEffect(() => {
+    const el = descRef.current
+    if (!el) return
+    el.style.height = 'auto'
+    el.style.height = `${el.scrollHeight}px`
+  }, [item.description])
 
   const filtered = item.description.trim()
     ? suggestions.filter(s => s.name.toLowerCase().includes(item.description.toLowerCase()))
@@ -66,7 +75,7 @@ export function ItemRow({ item, index, onChange, onRemove, suggestions = [] }: I
   }
 
   return (
-    <div className="grid grid-cols-2 gap-2 items-end rounded-lg border border-border p-3 sm:grid-cols-[28px_1fr_80px_76px_60px_92px_92px_32px] sm:items-center sm:rounded-none sm:border-0 sm:p-0">
+    <div className="grid grid-cols-2 gap-2 items-end rounded-lg border border-border p-3 sm:grid-cols-[28px_1fr_80px_76px_60px_92px_92px_32px] sm:items-start sm:rounded-none sm:border-0 sm:p-0">
       <span className="col-span-2 text-xs font-medium text-text-muted tabular-nums sm:col-span-1 sm:text-right">
         <span className="sm:hidden">Item </span>{index + 1}
       </span>
@@ -74,11 +83,14 @@ export function ItemRow({ item, index, onChange, onRemove, suggestions = [] }: I
       {/* Description with autocomplete */}
       <div className="relative col-span-2 sm:col-span-1">
         <MobileLabel>Description</MobileLabel>
-        <Input
-          className="h-10 sm:h-8"
+        <textarea
+          ref={descRef}
+          rows={1}
+          className="block min-h-10 w-full resize-none overflow-hidden rounded-lg border border-input bg-transparent px-2.5 py-2 text-base leading-snug outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 sm:min-h-8 sm:py-1.5 sm:text-sm"
           placeholder="Item description"
           value={item.description}
           onChange={e => onChange('description', e.target.value)}
+          onKeyDown={e => { if (e.key === 'Enter') e.preventDefault() }}
           onFocus={handleFocus}
           onBlur={e => { handleBlur(); descAC.onBlurWithCorrect(e) }}
           autoComplete="off"
