@@ -94,12 +94,12 @@ function NewCostingPageInner() {
       </div>
       <div className="flex min-h-0 flex-1">
       {/* Form (full width on mobile, 60% on lg+) */}
-      <div className="w-full min-w-0 overflow-y-auto lg:w-3/5">
+      <div className="w-full min-w-0 overflow-y-auto bg-bg-base lg:w-3/5">
         <CostingForm onUpdate={setPreviewState} initialState={initialState ?? undefined} />
       </div>
 
       {/* Live preview: side pane on lg+, overlay on mobile */}
-      <LivePreviewPane>
+      <LivePreviewPane grandTotal={totals.grandTotal}>
         <CostingPreview formState={previewState} totals={totals} businessProfile={businessProfile} />
       </LivePreviewPane>
       </div>

@@ -2,12 +2,13 @@
 
 import { useReducer, useState, useEffect, useRef, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
-import { Save } from 'lucide-react'
+import { Save, Check, UserRound, Palette, IndianRupee, StickyNote } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { ItemSection } from './ItemSection'
 import { TotalsStrip } from './TotalsStrip'
+import { SectionHeading } from './SectionHeading'
 import { type FormItem, type MasterItemSuggestion } from './ItemRow'
 import { calculateTotals } from '@/lib/costing'
 import { GST_RATE, SECTIONS, DEFAULT_UNIT, GST_STATE_CODES } from '@/lib/constants'
@@ -397,9 +398,10 @@ export function CostingForm({ onUpdate, initialState, costingId }: CostingFormPr
   }, [])
 
   return (
-    <div className="max-w-3xl mx-auto p-4 sm:p-6 space-y-5">
-      {/* Page header */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
+    <div>
+      {/* Page header — pinned full-width bar while the form scrolls on desktop */}
+      <div className="lg:sticky lg:top-0 lg:z-20 lg:border-b lg:border-border lg:bg-bg-base/90 lg:backdrop-blur">
+      <div className="mx-auto flex max-w-3xl flex-wrap items-center justify-between gap-2 px-4 pt-4 sm:px-6 sm:pt-6 lg:py-3">
         <h1 className="text-xl sm:text-2xl font-semibold text-text-primary">{costingId ? 'Edit Costing' : 'New Costing'}</h1>
         <div className="flex items-center gap-3">
           {error && <span className="text-sm text-destructive">{error}</span>}
@@ -407,17 +409,21 @@ export function CostingForm({ onUpdate, initialState, costingId }: CostingFormPr
             <span className="text-xs text-destructive">Autosave failed — will retry</span>
           )}
           {!error && !autoSaveFailed && autoSavedAt && (
-            <span className="text-xs text-text-muted">
+            <span className="flex items-center gap-1 text-xs text-text-muted">
+              <Check className="h-3.5 w-3.5 text-status-paid" />
               Autosaved {autoSavedAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
             </span>
           )}
           <Button onClick={handleSave} disabled={saving}>
             <Save className="h-4 w-4" />
             {saving ? 'Saving…' : 'Save'}
+            <kbd className="ml-1 hidden rounded bg-white/15 px-1.5 text-[10px] font-medium lg:inline">Ctrl S</kbd>
           </Button>
         </div>
       </div>
+      </div>
 
+      <div className="mx-auto max-w-3xl space-y-5 p-4 sm:p-6">
       {/* Autocorrect notice */}
       {allCorrections.length > 0 && (
         <div className="flex flex-wrap items-center gap-2 rounded-md bg-amber-50 border border-amber-200 px-3 py-2 text-xs text-amber-800">
@@ -429,8 +435,8 @@ export function CostingForm({ onUpdate, initialState, costingId }: CostingFormPr
       )}
 
       {/* Client details */}
-      <section className="rounded-xl bg-bg-surface border border-border p-4 sm:p-5 space-y-4">
-        <SectionHeading>Client Details</SectionHeading>
+      <section className={CARD}>
+        <SectionHeading icon={UserRound}>Client Details</SectionHeading>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="Costing Date" htmlFor="costingDate">
             <Input
@@ -533,8 +539,8 @@ export function CostingForm({ onUpdate, initialState, costingId }: CostingFormPr
       </section>
 
       {/* Colour specification */}
-      <section className="rounded-xl bg-bg-surface border border-border p-4 sm:p-5 space-y-4">
-        <SectionHeading>Colour Specification</SectionHeading>
+      <section className={CARD}>
+        <SectionHeading icon={Palette}>Colour Specification</SectionHeading>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <Field label="Top Shutter" htmlFor="shutterTop">
             <Input
@@ -583,8 +589,8 @@ export function CostingForm({ onUpdate, initialState, costingId }: CostingFormPr
       ))}
 
       {/* Additional charges */}
-      <section className="rounded-xl bg-bg-surface border border-border p-4 sm:p-5 space-y-4">
-        <SectionHeading>Additional Charges &amp; GST</SectionHeading>
+      <section className={CARD}>
+        <SectionHeading icon={IndianRupee}>Additional Charges &amp; GST</SectionHeading>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="Freight & Fitting (₹)" htmlFor="freight">
             <Input
@@ -640,8 +646,8 @@ export function CostingForm({ onUpdate, initialState, costingId }: CostingFormPr
       </section>
 
       {/* Notes / Terms */}
-      <section className="rounded-xl bg-bg-surface border border-border p-4 sm:p-5 space-y-3">
-        <SectionHeading>Notes / Terms</SectionHeading>
+      <section className={CARD}>
+        <SectionHeading icon={StickyNote}>Notes / Terms</SectionHeading>
         <textarea
           className="w-full rounded-lg border border-input bg-transparent px-2.5 py-2 text-sm outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 resize-y min-h-40 transition-colors"
           value={state.notes}
@@ -661,19 +667,14 @@ export function CostingForm({ onUpdate, initialState, costingId }: CostingFormPr
           {saving ? 'Saving…' : 'Save Costing'}
         </Button>
       </div>
+      </div>
     </div>
   )
 }
 
 // ── Small helpers ──────────────────────────────────────────────────────────────
 
-function SectionHeading({ children }: { children: React.ReactNode }) {
-  return (
-    <h2 className="text-xs font-semibold uppercase tracking-wider text-text-muted">
-      {children}
-    </h2>
-  )
-}
+const CARD = 'rounded-xl bg-bg-surface border border-border shadow-sm p-4 sm:p-5 space-y-4'
 
 function Field({
   label,

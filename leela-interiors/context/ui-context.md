@@ -8,6 +8,7 @@ Clean, professional, light-mode business app. Minimal and functional — no deco
 | --- | --- | --- |
 | Page background | `--bg-base` | `#F5F5F4` |
 | Surface / card | `--bg-surface` | `#FFFFFF` |
+| Preview canvas (behind the live document) | `--bg-canvas` | `#DCD9D4` |
 | Sidebar background | `--bg-sidebar` | `#1C1C1E` |
 | Sidebar text | `--text-sidebar` | `#E5E5E5` |
 | Primary action | `--accent` | `#1C1C1E` |
@@ -41,7 +42,7 @@ shadcn/ui on top of Tailwind. Use the shadcn CLI to add components (`npx shadcn-
 ## Layout Patterns
 
 - Authenticated shell: fixed dark sidebar (240px) + scrollable main content area
-- Costing form page: two-column layout — form on left (60%), live preview on right (40%)
+- Costing form page: two-column layout — form on left (60%, `bg-bg-base` with white shadowed cards, sticky header bar), live preview on right (40%, `bg-bg-canvas` with the document as a raised white sheet). The two panes must stay visually distinct.
 - Dashboard: top summary cards row, then full-width list below
 - Print / PDF view: full-width white A4 layout, sidebar hidden via `print:hidden`
 
