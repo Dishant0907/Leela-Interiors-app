@@ -6,6 +6,7 @@ import { usePathname } from 'next/navigation'
 import { LayoutDashboard, FileText, Receipt, Factory, Menu } from 'lucide-react'
 import { Sidebar } from './sidebar'
 import { BackButton, MobileBackIcon } from './back-button'
+import { ProofreadAssistant } from '@/components/shared/ProofreadAssistant'
 
 const bottomTabs = [
   { href: '/dashboard', label: 'Home', icon: LayoutDashboard },
@@ -47,6 +48,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <BackButton />
         {children}
       </main>
+      <ProofreadAssistant />
 
       {/* Mobile bottom tab bar */}
       <nav

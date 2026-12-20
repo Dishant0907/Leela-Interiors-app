@@ -95,6 +95,8 @@ Update this file whenever the current phase, active feature, or implementation s
 
 * Per-invoice Place of Supply (2026-11-04): new nullable `place_of_supply_code` on `costings` and `invoices` (migration `20261104100000_add_place_of_supply.sql` — **must be applied to Supabase before use**). Chosen via a "Place of Supply (delivery state)" dropdown in CostingForm, copied to the invoice on conversion. InvoicePreview uses it for both Place of Supply and State Code; blank falls back to client GSTIN prefix (inter-state) or the business state. `GST_STATE_CODES` moved to `lib/constants.ts` (added 26, 31, 35, 38, 97).
 
+* AI proofreading (2026-12-17): `ProofreadAssistant` (`components/shared/`, mounted once in `AppShell`) listens for focus-out on every text input/textarea in the app. If the user edited the field, it posts the text to `POST /api/proofread` (Google Gemini via fetch, model `PROOFREAD_MODEL`, default `gemini-3.5-flash-lite`, reply validated with Zod) and shows a floating panel under the field with Apply / Fix all. Nothing is changed without a click. Skipped automatically: non-text inputs, `spellCheck={false}` fields (GSTIN etc.), search boxes (`role=search` / placeholder starting "Search"), anything inside `data-no-proofread`, text under 4 chars, codes/numbers. Results cached per text for the session. **Needs `GEMINI_API_KEY` in `.env.local` and in Vercel env vars.** Domain words, names, numbers and GST terms are excluded in the system prompt.
+
 ## Open Questions
 
 * Should "Duplicate" also appear as a row action on the costings list page (`app/(app)/costings/page.tsx`), in addition to the detail-page button? Raised 2026-09-10, unanswered.
