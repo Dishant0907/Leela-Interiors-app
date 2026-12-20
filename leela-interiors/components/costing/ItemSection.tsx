@@ -4,6 +4,7 @@ import { Plus, CookingPot, Package, Wrench, Hammer, type LucideIcon } from 'luci
 import { Button } from '@/components/ui/button'
 import { ItemRow, type FormItem, type MasterItemSuggestion } from './ItemRow'
 import { SectionHeading } from './SectionHeading'
+import { sectionDomId } from './sections'
 import { SECTION_LABELS } from '@/lib/constants'
 import { formatINR } from '@/lib/format'
 import type { Section } from '@/types/costing'
@@ -22,14 +23,24 @@ interface ItemSectionProps {
   onAdd: () => void
   onRemove: (id: string) => void
   onChange: (id: string, field: 'description' | 'qty' | 'rate' | 'hsn_sac' | 'unit', value: string) => void
+  // Highlights the card while the user is working in it
+  active?: boolean
+  onActivate?: () => void
 }
 
-export function ItemSection({ section, items, masterItems = [], onAdd, onRemove, onChange }: ItemSectionProps) {
+export function ItemSection({ section, items, masterItems = [], onAdd, onRemove, onChange, active, onActivate }: ItemSectionProps) {
   const subtotal = items.reduce((sum, i) => sum + i.amount, 0)
 
   return (
-    <section className="rounded-xl bg-bg-surface border border-border shadow-sm p-4 sm:p-5 space-y-4">
+    <section
+      id={sectionDomId(section)}
+      onFocusCapture={onActivate}
+      className={`scroll-mt-20 rounded-xl border bg-bg-surface p-4 transition-all sm:p-5 space-y-4 ${
+        active ? 'border-accent/50 shadow-md ring-2 ring-accent/10' : 'border-border shadow-sm'
+      }`}
+    >
       <SectionHeading
+        active={active}
         icon={SECTION_ICONS[section]}
         aside={
           <span className="text-xs text-text-muted">

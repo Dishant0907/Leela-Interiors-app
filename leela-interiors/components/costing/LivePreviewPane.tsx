@@ -1,16 +1,34 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { Eye, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { formatINR } from '@/lib/format'
+import { FORM_SECTION_LABELS, type FormSectionId } from './sections'
 
 // Desktop (lg+): side pane with its own scroll, independent of the form. Below lg: hidden until the floating
 // "Preview" button opens it as a full-screen overlay.
 // The pane sits on a darker "desk" canvas with the document as a raised white sheet, so it reads as a
 // separate surface from the (light grey, white-card) form beside it.
-export function LivePreviewPane({ children, grandTotal }: { children: React.ReactNode; grandTotal?: number }) {
+export function LivePreviewPane({
+  children,
+  grandTotal,
+  activeSection,
+}: {
+  children: React.ReactNode
+  grandTotal?: number
+  // Form card being edited; the matching part of the document is scrolled into view (it is highlighted by CostingPreview)
+  activeSection?: FormSectionId | null
+}) {
   const [open, setOpen] = useState(false)
+  const paneRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!activeSection) return
+    paneRef.current
+      ?.querySelector(`[data-preview-section="${activeSection}"]`)
+      ?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+  }, [activeSection])
 
   return (
     <>
@@ -23,6 +41,7 @@ export function LivePreviewPane({ children, grandTotal }: { children: React.Reac
       </Button>
 
       <div
+        ref={paneRef}
         className={
           open
             ? 'fixed inset-0 z-60 block overflow-y-auto bg-bg-canvas lg:static lg:z-auto lg:w-2/5 lg:overflow-y-auto lg:shadow-[inset_10px_0_12px_-10px_rgba(0,0,0,0.25)]'
@@ -36,7 +55,9 @@ export function LivePreviewPane({ children, grandTotal }: { children: React.Reac
               <span className="relative inline-flex h-2 w-2 rounded-full bg-status-paid" />
             </span>
             <p className="text-xs font-semibold uppercase tracking-wider text-text-primary">Live Preview</p>
-            <span className="hidden text-xs text-text-muted xl:inline">· updates as you type</span>
+            <span className="hidden truncate text-xs text-text-muted xl:inline">
+              {activeSection ? `· Editing: ${FORM_SECTION_LABELS[activeSection]}` : '· updates as you type'}
+            </span>
           </div>
           <div className="flex items-center gap-2">
             {grandTotal !== undefined && (

@@ -9,6 +9,7 @@ import { Label } from '@/components/ui/label'
 import { ItemSection } from './ItemSection'
 import { TotalsStrip } from './TotalsStrip'
 import { SectionHeading } from './SectionHeading'
+import { FORM_SECTIONS, sectionDomId, type FormSectionId } from './sections'
 import { type FormItem, type MasterItemSuggestion } from './ItemRow'
 import { calculateTotals } from '@/lib/costing'
 import { GST_RATE, SECTIONS, DEFAULT_UNIT, GST_STATE_CODES } from '@/lib/constants'
@@ -222,9 +223,11 @@ interface CostingFormProps {
   onUpdate?: (state: CostingFormState) => void
   initialState?: CostingFormState
   costingId?: string
+  // Reports which card the user is working in, so the live preview can highlight the matching part
+  onActiveSectionChange?: (id: FormSectionId | null) => void
 }
 
-export function CostingForm({ onUpdate, initialState, costingId }: CostingFormProps = {}) {
+export function CostingForm({ onUpdate, initialState, costingId, onActiveSectionChange }: CostingFormProps = {}) {
   const router = useRouter()
   const [state, dispatch] = useReducer(reducer, initialState ? fromApiState(initialState) : INITIAL)
   const [saving, setSaving] = useState(false)
@@ -397,6 +400,29 @@ export function CostingForm({ onUpdate, initialState, costingId }: CostingFormPr
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [])
 
+  // ── "What am I working on" ────────────────────────────────────────────────
+  const [activeSection, setActiveSection] = useState<FormSectionId | null>(null)
+
+  function activate(id: FormSectionId) {
+    if (id === activeSection) return
+    setActiveSection(id)
+    onActiveSectionChange?.(id)
+  }
+
+  // Props for each plain (non-item) card: DOM id for the nav, focus tracking, active styling
+  const cardProps = (id: FormSectionId) => ({
+    id: sectionDomId(id),
+    onFocusCapture: () => activate(id),
+    className: `${CARD} scroll-mt-20 transition-all ${
+      activeSection === id ? 'border-accent/50 shadow-md ring-2 ring-accent/10' : 'border-border shadow-sm'
+    }`,
+  })
+
+  function jumpTo(id: FormSectionId) {
+    activate(id)
+    document.getElementById(sectionDomId(id))?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
+
   return (
     <div>
       {/* Page header — pinned full-width bar while the form scrolls on desktop */}
@@ -421,6 +447,25 @@ export function CostingForm({ onUpdate, initialState, costingId }: CostingFormPr
           </Button>
         </div>
       </div>
+
+      {/* Section nav: shows where you are, click to jump (desktop only — the pinned bar is lg+) */}
+      <nav aria-label="Costing sections" className="mx-auto hidden max-w-3xl gap-1.5 overflow-x-auto px-4 pb-3 sm:px-6 lg:flex">
+        {FORM_SECTIONS.map(s => (
+          <button
+            key={s.id}
+            type="button"
+            onClick={() => jumpTo(s.id)}
+            aria-current={activeSection === s.id ? 'true' : undefined}
+            className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium transition-colors ${
+              activeSection === s.id
+                ? 'bg-accent text-accent-foreground'
+                : 'bg-bg-surface text-text-muted ring-1 ring-border hover:text-text-primary'
+            }`}
+          >
+            {s.short}
+          </button>
+        ))}
+      </nav>
       </div>
 
       <div className="mx-auto max-w-3xl space-y-5 p-4 sm:p-6">
@@ -435,8 +480,8 @@ export function CostingForm({ onUpdate, initialState, costingId }: CostingFormPr
       )}
 
       {/* Client details */}
-      <section className={CARD}>
-        <SectionHeading icon={UserRound}>Client Details</SectionHeading>
+      <section {...cardProps('client')}>
+        <SectionHeading icon={UserRound} active={activeSection === 'client'}>Client Details</SectionHeading>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="Costing Date" htmlFor="costingDate">
             <Input
@@ -539,8 +584,8 @@ export function CostingForm({ onUpdate, initialState, costingId }: CostingFormPr
       </section>
 
       {/* Colour specification */}
-      <section className={CARD}>
-        <SectionHeading icon={Palette}>Colour Specification</SectionHeading>
+      <section {...cardProps('colour')}>
+        <SectionHeading icon={Palette} active={activeSection === 'colour'}>Colour Specification</SectionHeading>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <Field label="Top Shutter" htmlFor="shutterTop">
             <Input
@@ -581,6 +626,8 @@ export function CostingForm({ onUpdate, initialState, costingId }: CostingFormPr
           key={section}
           section={section}
           items={state.sections[section]}
+          active={activeSection === section}
+          onActivate={() => activate(section)}
           masterItems={masterItems.filter(i => i.section === section)}
           onAdd={() => dispatch({ type: 'ADD_ROW', section })}
           onRemove={id => dispatch({ type: 'REMOVE_ROW', section, id })}
@@ -589,8 +636,8 @@ export function CostingForm({ onUpdate, initialState, costingId }: CostingFormPr
       ))}
 
       {/* Additional charges */}
-      <section className={CARD}>
-        <SectionHeading icon={IndianRupee}>Additional Charges &amp; GST</SectionHeading>
+      <section {...cardProps('charges')}>
+        <SectionHeading icon={IndianRupee} active={activeSection === 'charges'}>Additional Charges &amp; GST</SectionHeading>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="Freight & Fitting (₹)" htmlFor="freight">
             <Input
@@ -646,8 +693,8 @@ export function CostingForm({ onUpdate, initialState, costingId }: CostingFormPr
       </section>
 
       {/* Notes / Terms */}
-      <section className={CARD}>
-        <SectionHeading icon={StickyNote}>Notes / Terms</SectionHeading>
+      <section {...cardProps('notes')}>
+        <SectionHeading icon={StickyNote} active={activeSection === 'notes'}>Notes / Terms</SectionHeading>
         <textarea
           className="w-full rounded-lg border border-input bg-transparent px-2.5 py-2 text-sm outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 resize-y min-h-40 transition-colors"
           value={state.notes}
@@ -674,7 +721,7 @@ export function CostingForm({ onUpdate, initialState, costingId }: CostingFormPr
 
 // ── Small helpers ──────────────────────────────────────────────────────────────
 
-const CARD = 'rounded-xl bg-bg-surface border border-border shadow-sm p-4 sm:p-5 space-y-4'
+const CARD = 'rounded-xl bg-bg-surface border p-4 sm:p-5 space-y-4'
 
 function Field({
   label,

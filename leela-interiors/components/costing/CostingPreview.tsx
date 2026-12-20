@@ -2,6 +2,7 @@ import React from 'react'
 import { formatINR, formatDate } from '@/lib/format'
 import { UNIT_LABELS, type Unit } from '@/lib/constants'
 import type { CostingFormState, Totals, BusinessProfile } from '@/types/costing'
+import type { FormSectionId } from './sections'
 
 const SECTION_KEYS = ['kitchen', 'accessories', 'hardware', 'civil'] as const
 const SECTION_LABELS: Record<string, string> = {
@@ -17,9 +18,19 @@ interface CostingPreviewProps {
   costingNumber?: string
   date?: string
   businessProfile?: BusinessProfile | null
+  // Live-preview only: tints the part of the document that matches the form card being edited
+  highlight?: FormSectionId | null
 }
 
-export function CostingPreview({ formState, totals, costingNumber, date, businessProfile }: CostingPreviewProps) {
+// Tint for a block / for table rows. Screen only — never printed.
+const HL_BLOCK = 'bg-amber-100 shadow-[0_0_0_6px_var(--color-amber-100)] rounded-sm print:bg-transparent print:shadow-none'
+const HL_ROW = 'bg-amber-100 print:bg-transparent'
+// Scroll margins keep a revealed section clear of the pane's sticky header
+const SCROLL = 'scroll-mt-16 scroll-mb-8 transition-colors'
+
+export function CostingPreview({ formState, totals, costingNumber, date, businessProfile, highlight }: CostingPreviewProps) {
+  const blockCls = (id: FormSectionId) => `${SCROLL} ${highlight === id ? HL_BLOCK : ''}`
+  const rowCls = (id: FormSectionId) => `${SCROLL} ${highlight === id ? HL_ROW : ''}`
   const displayDate = date ?? (formState.costingDate ? formatDate(formState.costingDate) : formatDate(new Date()))
   const transactionType = formState.transactionType ?? 'intra'
 
@@ -83,7 +94,7 @@ export function CostingPreview({ formState, totals, costingNumber, date, busines
       </div>
 
       {/* ── Billed To + Date ── */}
-      <div className="flex justify-between gap-6 mb-5">
+      <div data-preview-section="client" className={`flex justify-between gap-6 mb-5 ${blockCls('client')}`}>
         <div>
           <div className="text-[9px] uppercase tracking-[0.15em] text-gray-600 mb-1">
             Billed To
@@ -156,7 +167,7 @@ export function CostingPreview({ formState, totals, costingNumber, date, busines
                 <React.Fragment key={key}>
                   {/* Section header row — kitchen label suppressed since this section also covers wardrobe work */}
                   {key !== 'kitchen' && (
-                    <tr>
+                    <tr data-preview-section={key} className={rowCls(key)}>
                       <td
                         colSpan={5}
                         className="pt-4 pb-1.5 font-bold text-[10px] uppercase tracking-[0.12em] text-gray-900 border-t border-gray-200"
@@ -172,7 +183,7 @@ export function CostingPreview({ formState, totals, costingNumber, date, busines
                   )}
                   {/* Item rows */}
                   {rows.map((row) => (
-                    <tr key={row.id} className="border-b border-gray-100">
+                    <tr key={row.id} data-preview-section={key} className={`border-b border-gray-100 ${rowCls(key)}`}>
                       <td className="py-1.5 pr-3 text-gray-700">{row.description || '—'}</td>
                       <td className="py-1.5 px-2 text-center text-gray-500 text-[10px] font-mono">
                         {sectionHsn ? '—' : (row.hsn_sac || '—')}
@@ -196,7 +207,7 @@ export function CostingPreview({ formState, totals, costingNumber, date, busines
           {/* Freight as "Other Charges" section */}
           {formState.freight > 0 && (
             <React.Fragment>
-              <tr>
+              <tr data-preview-section="charges" className={rowCls('charges')}>
                 <td
                   colSpan={5}
                   className="pt-4 pb-1.5 font-bold text-[10px] uppercase tracking-[0.12em] text-gray-900 border-t border-gray-200"
@@ -204,7 +215,7 @@ export function CostingPreview({ formState, totals, costingNumber, date, busines
                   Other Charges
                 </td>
               </tr>
-              <tr className="border-b border-gray-100">
+              <tr data-preview-section="charges" className={`border-b border-gray-100 ${rowCls('charges')}`}>
                 <td className="py-1.5 pr-3 text-gray-700">Freight &amp; Fitting</td>
                 <td className="py-1.5 px-2 text-center text-gray-500">—</td>
                 <td className="py-1.5 px-2 text-center text-gray-700">1</td>
@@ -222,7 +233,7 @@ export function CostingPreview({ formState, totals, costingNumber, date, busines
 
       {/* ── GST-compliant totals block ── */}
       <div className="flex justify-end mb-5">
-        <div className="w-64">
+        <div data-preview-section="charges" className={`w-64 ${blockCls('charges')}`}>
           <div className="flex justify-between py-1.5 border-t border-gray-200 text-xs text-gray-700">
             <span>Taxable Value</span>
             <span className="font-medium text-gray-900">{formatINR(subtotal)}</span>
@@ -262,7 +273,7 @@ export function CostingPreview({ formState, totals, costingNumber, date, busines
       </div>
 
       {/* ── Colour spec ── */}
-      <div className="border-t border-b border-gray-200 py-2 flex gap-6 text-[10px] text-gray-600 mb-4">
+      <div data-preview-section="colour" className={`border-t border-b border-gray-200 py-2 flex gap-6 text-[10px] text-gray-600 mb-4 ${blockCls('colour')}`}>
         <span>
           Top Shutter:{' '}
           <span className="font-medium text-gray-900">
@@ -285,7 +296,7 @@ export function CostingPreview({ formState, totals, costingNumber, date, busines
 
       {/* ── Terms & Notes ── */}
       {formState.notes && (
-        <div className="mb-5">
+        <div data-preview-section="notes" className={`mb-5 ${blockCls('notes')}`}>
           <div className="text-[9px] uppercase tracking-[0.15em] text-gray-600 font-medium mb-1.5">
             Terms &amp; Notes
           </div>

@@ -5,6 +5,7 @@ import { useParams } from 'next/navigation'
 import { CostingForm } from '@/components/costing/CostingForm'
 import { CostingPreview } from '@/components/costing/CostingPreview'
 import { LivePreviewPane } from '@/components/costing/LivePreviewPane'
+import type { FormSectionId } from '@/components/costing/sections'
 import { calculateTotals } from '@/lib/costing'
 import { GST_RATE } from '@/lib/constants'
 import type { CostingFormState, BusinessProfile } from '@/types/costing'
@@ -29,6 +30,7 @@ export default function EditCostingPage() {
   const id = params.id
   const [initialState, setInitialState] = useState<CostingFormState | null>(null)
   const [previewState, setPreviewState] = useState<CostingFormState>(EMPTY_STATE)
+  const [activeSection, setActiveSection] = useState<FormSectionId | null>(null)
   const [businessProfile, setBusinessProfile] = useState<BusinessProfile | null>(null)
   const [error, setError] = useState<string | null>(null)
 
@@ -71,12 +73,13 @@ export default function EditCostingPage() {
           onUpdate={setPreviewState}
           initialState={initialState}
           costingId={id}
+          onActiveSectionChange={setActiveSection}
         />
       </div>
 
       {/* Live preview: side pane on lg+, overlay on mobile */}
-      <LivePreviewPane grandTotal={totals.grandTotal}>
-        <CostingPreview formState={previewState} totals={totals} businessProfile={businessProfile} />
+      <LivePreviewPane grandTotal={totals.grandTotal} activeSection={activeSection}>
+        <CostingPreview formState={previewState} totals={totals} businessProfile={businessProfile} highlight={activeSection} />
       </LivePreviewPane>
     </div>
   )

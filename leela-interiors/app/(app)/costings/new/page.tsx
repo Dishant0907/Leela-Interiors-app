@@ -5,6 +5,7 @@ import { useSearchParams } from 'next/navigation'
 import { CostingForm } from '@/components/costing/CostingForm'
 import { CostingPreview } from '@/components/costing/CostingPreview'
 import { LivePreviewPane } from '@/components/costing/LivePreviewPane'
+import type { FormSectionId } from '@/components/costing/sections'
 import { FirstRunBanner } from '@/components/shared/FirstRunBanner'
 import { calculateTotals } from '@/lib/costing'
 import { GST_RATE } from '@/lib/constants'
@@ -39,6 +40,7 @@ function NewCostingPageInner() {
 
   const [initialState, setInitialState] = useState<CostingFormState | null>(null)
   const [previewState, setPreviewState] = useState<CostingFormState>(EMPTY_STATE)
+  const [activeSection, setActiveSection] = useState<FormSectionId | null>(null)
   const [businessProfile, setBusinessProfile] = useState<BusinessProfile | null>(null)
   const totals = calculateTotals(previewState)
 
@@ -95,12 +97,12 @@ function NewCostingPageInner() {
       <div className="flex min-h-0 flex-1">
       {/* Form (full width on mobile, 60% on lg+) */}
       <div className="w-full min-w-0 overflow-y-auto bg-bg-base lg:w-3/5">
-        <CostingForm onUpdate={setPreviewState} initialState={initialState ?? undefined} />
+        <CostingForm onUpdate={setPreviewState} initialState={initialState ?? undefined} onActiveSectionChange={setActiveSection} />
       </div>
 
       {/* Live preview: side pane on lg+, overlay on mobile */}
-      <LivePreviewPane grandTotal={totals.grandTotal}>
-        <CostingPreview formState={previewState} totals={totals} businessProfile={businessProfile} />
+      <LivePreviewPane grandTotal={totals.grandTotal} activeSection={activeSection}>
+        <CostingPreview formState={previewState} totals={totals} businessProfile={businessProfile} highlight={activeSection} />
       </LivePreviewPane>
       </div>
     </div>
